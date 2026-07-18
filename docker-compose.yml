@@ -1,0 +1,51 @@
+services:
+
+  db:
+    image: postgres:16
+    container_name: courses-db
+    environment:
+      POSTGRES_DB: coursesdb
+      POSTGRES_USER: courses_user
+      POSTGRES_PASSWORD: courses_pass
+    ports:
+      - "5432:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U courses_user -d coursesdb"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  admin-service:
+    build: ./privateService
+    container_name: admin-service
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/coursesdb
+      SPRING_DATASOURCE_USERNAME: courses_user
+      SPRING_DATASOURCE_PASSWORD: courses_pass
+      SPRING_JPA_HIBERNATE_DDL_AUTO: update
+      SERVER_PORT: "8081"
+    ports:
+      - "8081:8081"
+
+  public-service:
+    build: ./publicService
+    container_name: public-service
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/coursesdb
+      SPRING_DATASOURCE_USERNAME: courses_user
+      SPRING_DATASOURCE_PASSWORD: courses_pass
+      SPRING_JPA_HIBERNATE_DDL_AUTO: update
+      SERVER_PORT: "8080"
+    ports:
+      - "8080:8080"
+
+volumes:
+  db-data:
